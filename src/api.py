@@ -263,6 +263,18 @@ def predict(req: PredictRequest) -> dict[str, Any]:
         - 400 si une erreur survient lors de la prédiction.
     """
     request_id = (req.request_id or "").strip() or str(uuid.uuid4())
+    # Validation des champs obligatoires
+if not req.plan_type.strip():
+    raise HTTPException(
+        status_code=400,
+        detail="Le type d'abonnement ne peut pas être vide."
+    )
+
+if not req.region.strip():
+    raise HTTPException(
+        status_code=400,
+        detail="La région ne peut pas être vide."
+    )
     try:
         model_name, model = load_model_if_needed()
     except Exception as exc:
