@@ -32,3 +32,5 @@ du churn client à l'aide de Scikit-learn et FastAPI.
 
 - GET /health : vérifier l'état de l'API.
 - POST /predict : effectuer une prédiction de churn.
+## Automated MLOps validation
+GitFlow-based CI/CD with DVC and automated model quality gates.
