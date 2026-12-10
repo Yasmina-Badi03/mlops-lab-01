@@ -1,6 +1,3 @@
-# Dataset
-data/
-
 # Environnement virtuel et dépendances
 venv_mlops/
 venv/
@@ -9,6 +6,9 @@ venv/
 # Python cache
 __pycache__/
 *.pyc
+
+# Variables d'environnement
 .env
+
+# Logs
 logs/
-models/
