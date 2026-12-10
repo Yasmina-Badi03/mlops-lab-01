@@ -1,0 +1,144 @@
+name: MLOps CI/CD - GitFlow
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - "feature/**"
+      - "release/**"
+      - "hotfix/**"
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  ci:
+    name: CI - Python Code Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Configure Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ vars.PYTHON_VERSION }}
+
+      - name: Cache Python dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('**/requirements.txt') }}
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Validate Python syntax
+        run: python -m compileall -q src
+
+  ml_validation:
+    name: MLOps - Training and Quality Gate
+    needs: ci
+    runs-on: ubuntu-latest
+
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+      (github.ref == 'refs/heads/develop' ||
+       github.ref == 'refs/heads/main' ||
+       startsWith(github.ref, 'refs/heads/release/')))
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Configure Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ vars.PYTHON_VERSION }}
+
+      - name: Install ML dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Display DVC pipeline
+        run: dvc dag
+
+      - name: Reproduce ML pipeline
+        run: dvc repro
+
+      - name: Evaluate Model Quality Gate
+        env:
+          QUALITY_THRESHOLD: ${{ vars.MIN_F1_SCORE }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+
+          min_score = float(os.environ["QUALITY_THRESHOLD"])
+
+          with open("reports/metrics.json", encoding="utf-8") as file:
+              evaluation = json.load(file)
+
+          model_f1 = float(evaluation["f1"])
+
+          print("=== MODEL QUALITY REPORT ===")
+          print(f"Model F1-score: {model_f1:.4f}")
+          print(f"Minimum required: {min_score:.4f}")
+
+          if model_f1 < min_score:
+              raise SystemExit("Quality Gate FAILED")
+
+          print("Quality Gate PASSED")
+          PY
+
+      - name: Publish validated ML artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: validated-ml-artifacts
+          path: |
+            models/
+            registry/
+            reports/
+          if-no-files-found: error
+
+  cd:
+    name: CD - Model Delivery to Staging
+    needs: ml_validation
+    runs-on: ubuntu-latest
+
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+
+    environment: staging
+
+    steps:
+      - name: Download validated artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: validated-ml-artifacts
+          path: release_artifacts
+
+      - name: Simulate model deployment
+        env:
+          TARGET_ENV: ${{ vars.TARGET_ENV }}
+        run: |
+          echo "=== MLOPS DELIVERY ==="
+          echo "Target environment: $TARGET_ENV"
+          echo "Validated model artifacts:"
+          ls -R release_artifacts
+          echo "Model delivery completed successfully"
