@@ -23,7 +23,7 @@ jobs:
 
   ci:
     name: CI - Python Code Validation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout source code
@@ -51,7 +51,7 @@ jobs:
   ml_validation:
     name: MLOps - Training and Quality Gate
     needs: ci
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -118,7 +118,7 @@ jobs:
   cd:
     name: CD - Model Delivery to Staging
     needs: ml_validation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     if: >-
       github.event_name == 'push' &&
@@ -142,3 +142,4 @@ jobs:
           echo "Validated model artifacts:"
           ls -R release_artifacts
           echo "Model delivery completed successfully"
+
