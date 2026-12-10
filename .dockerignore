@@ -1,0 +1,14 @@
+.git
+.dvc
+.github
+venv_mlops
+.venv
+venv
+**/__pycache__
+**/*.pyc
+experiments
+data
+logs
+reports
+.env
+.env.*
